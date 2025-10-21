@@ -1,0 +1,205 @@
+﻿@page "/productos"
+
+@using System.ComponentModel.DataAnnotations
+
+<h3 class="text-center">Gestión de Productos</h3>
+
+@if (!mostrarExistencias)
+{
+    <EditForm Model="@producto" OnValidSubmit="@GuardarProducto">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="form-group mb-2">
+            <label>Número de inventario:</label>
+            <InputNumber @bind-Value="producto.NumInventario" class="form-control" />
+            <ValidationMessage For="@(() => producto.NumInventario)" />
+        </div>
+
+        <div class="form-group mb-2">
+            <label>Nombre del producto:</label>
+            <InputText @bind-Value="producto.Nombre" class="form-control" maxlength="200" />
+            <ValidationMessage For="@(() => producto.Nombre)" />
+        </div>
+
+        <div class="form-group mb-3">
+            <label>Departamento:</label>
+            <InputSelect @bind-Value="producto.Departamento" class="form-control">
+                <option value="">-- Selecciona --</option>
+                <option value="Frutas">Frutas</option>
+                <option value="Verduras">Verduras</option>
+                <option value="Lácteos">Lácteos</option>
+            </InputSelect>
+            <ValidationMessage For="@(() => producto.Departamento)" />
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger">@mensajeError</div>
+        }
+
+        <div class="mt-2">
+            @if (!editando)
+            {
+                <button class="btn btn-primary me-2" type="submit">Guardar</button>
+            }
+            else
+            {
+                <button class="btn btn-success me-2" @onclick="ActualizarProducto">Actualizar</button>
+                <button class="btn btn-secondary" @onclick="CancelarEdicion">Cancelar</button>
+            }
+        </div>
+    </EditForm>
+
+    <hr />
+
+    <h4>Listado de Productos</h4>
+    <button class="btn btn-info mb-3" @onclick="MostrarExistencias">Ver Existencias</button>
+
+    @if (productos.Any())
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Inventario</th>
+                    <th>Nombre</th>
+                    <th>Departamento</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in productos)
+                {
+                    <tr>
+                        <td>@p.NumInventario</td>
+                        <td>@p.Nombre</td>
+                        <td>@p.Departamento</td>
+                        <td>
+                            <button class="btn btn-warning btn-sm me-2" @onclick="() => EditarProducto(p)">Editar</button>
+                            <button class="btn btn-danger btn-sm" @onclick="() => EliminarProducto(p.NumInventario)">Eliminar</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p>No hay productos registrados.</p>
+    }
+}
+else
+{
+    <h4>Existencias por Departamento</h4>
+    <button class="btn btn-secondary mb-3" @onclick="MostrarListado">Ver Listado</button>
+
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Departamento</th>
+                <th>Cantidad</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var d in departamentos)
+            {
+                <tr>
+                    <td>@d</td>
+                    <td>@productos.Count(p => p.Departamento == d)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private Producto producto = new();
+    private List<Producto> productos = new();
+    private string? mensajeError;
+    private bool editando = false;
+    private bool mostrarExistencias = false;
+
+    private readonly List<string> departamentos = new() { "Frutas", "Verduras", "Lácteos" };
+
+    private void GuardarProducto()
+    {
+        mensajeError = null;
+
+        if (productos.Any(p => p.NumInventario == producto.NumInventario))
+        {
+            mensajeError = "❌ El número de inventario ya está registrado.";
+            return;
+        }
+
+        productos.Add(new Producto
+        {
+            NumInventario = producto.NumInventario,
+            Nombre = producto.Nombre,
+            Departamento = producto.Departamento
+        });
+
+        producto = new Producto();
+    }
+
+    private void EliminarProducto(int id)
+    {
+        var prod = productos.FirstOrDefault(p => p.NumInventario == id);
+        if (prod != null)
+            productos.Remove(prod);
+    }
+
+    private void EditarProducto(Producto p)
+    {
+        producto = new Producto
+        {
+            NumInventario = p.NumInventario,
+            Nombre = p.Nombre,
+            Departamento = p.Departamento
+        };
+        editando = true;
+        mensajeError = null;
+    }
+
+    private void ActualizarProducto()
+    {
+        var existente = productos.FirstOrDefault(p => p.NumInventario == producto.NumInventario);
+        if (existente != null)
+        {
+            existente.Nombre = producto.Nombre;
+            existente.Departamento = producto.Departamento;
+        }
+        producto = new Producto();
+        editando = false;
+    }
+
+    private void CancelarEdicion()
+    {
+        producto = new Producto();
+        editando = false;
+        mensajeError = null;
+    }
+
+    private void MostrarExistencias()
+    {
+        mostrarExistencias = true;
+    }
+
+    private void MostrarListado()
+    {
+        mostrarExistencias = false;
+    }
+
+    public class Producto
+    {
+        [Required(ErrorMessage = "El número de inventario es obligatorio")]
+        [Range(1, int.MaxValue, ErrorMessage = "Debe ser un número positivo")]
+        public int NumInventario { get; set; }
+
+        [Required(ErrorMessage = "El nombre es obligatorio")]
+        [StringLength(200, ErrorMessage = "Máximo 200 caracteres")]
+        public string? Nombre { get; set; }
+
+        [Required(ErrorMessage = "Debe seleccionar un departamento")]
+        public string? Departamento { get; set; }
+    }
+}
